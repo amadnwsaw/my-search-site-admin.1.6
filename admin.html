@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NovaSeek 後台管理</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Roboto&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 24px;
+      font-family: 'Roboto', sans-serif;
+      background: #0a0a1a; color: #eee;
+      display: flex; flex-direction: column; align-items: center;
+      min-height: 100vh;
+    }
+    h1 {
+      font-family: 'Orbitron', sans-serif;
+      font-weight: 700;
+      color: #a178ff;
+      margin-bottom: 24px;
+    }
+    #loginSection, #dashboardSection {
+      width: 100%; max-width: 960px;
+    }
+    input, textarea {
+      width: 100%; padding: 10px;
+      margin-bottom: 12px;
+      background: #1c1c40; color: #eee;
+      border: none; border-radius: 10px;
+      box-shadow: inset 0 0 6px #7050ff66;
+      font-size: 1rem;
+    }
+    button {
+      background: linear-gradient(135deg, #7050ff, #512ecc);
+      border: none; padding: 12px 20px;
+      border-radius: 10px;
+      font-weight: 700; color: white;
+      cursor: pointer; margin-top: 6px;
+    }
+    table {
+      width: 100%; border-collapse: collapse; margin-top: 24px;
+    }
+    th, td {
+      padding: 12px; border-bottom: 1px solid #333366;
+      text-align: left; color: #ccc;
+    }
+    th { background: #2c2c5a; }
+    tr:hover { background: #3c3c8a; }
+    .action-btn {
+      background: none; color: #70c3ff;
+      border: none; cursor: pointer;
+      margin-right: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>NovaSeek 後台管理</h1>
+
+  <section id="loginSection">
+    <input type="email" id="email" placeholder="Email" value="amadnwsaw@gmail.com" />
+    <input type="password" id="password" placeholder="密碼" value="ktpc60kbe" />
+    <button id="loginBtn">登入</button>
+  </section>
+
+  <section id="dashboardSection" style="display:none">
+    <h2>資料項目</h2>
+    <input type="text" id="title" placeholder="標題" />
+    <textarea id="desc" placeholder="描述"></textarea>
+    <input type="text" id="cat" placeholder="分類" />
+    <input type="text" id="img" placeholder="圖片網址 (可留空)" />
+    <button id="addBtn">新增項目</button>
+    <table>
+      <thead><tr><th>標題</th><th>描述</th><th>分類</th><th>圖片</th><th>操作</th></tr></thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+    <button id="logoutBtn" style="margin-top: 32px; background: #a00;">登出</button>
+  </section>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.3.0/firebase-app.js";
+    import {
+      getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.3.0/firebase-auth.js";
+    import {
+      getFirestore, collection, addDoc, getDocs, deleteDoc, doc
+    } from "https://www.gstatic.com/firebasejs/10.3.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA7K4x1Di_xUaVt7MF08LfumJxc10dqa3c",
+      authDomain: "sample-firebase-ai-app-df21b.firebaseapp.com",
+      projectId: "sample-firebase-ai-app-df21b",
+      storageBucket: "sample-firebase-ai-app-df21b.firebasestorage.app",
+      messagingSenderId: "762970139210",
+      appId: "1:762970139210:web:149e9ab5e9593a484cd4b3"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth();
+    const db = getFirestore(app);
+
+    const loginSection = document.getElementById('loginSection');
+    const dashboardSection = document.getElementById('dashboardSection');
+    const loginBtn = document.getElementById('loginBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const tableBody = document.getElementById('tableBody');
+
+    const titleInput = document.getElementById('title');
+    const descInput = document.getElementById('desc');
+    const catInput = document.getElementById('cat');
+    const imgInput = document.getElementById('img');
+
+    loginBtn.onclick = async () => {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+      } catch (e) {
+        alert("登入失敗：" + e.message);
+      }
+    };
+
+    logoutBtn.onclick = async () => {
+      await signOut(auth);
+    };
+
+    onAuthStateChanged(auth, user => {
+      if (user && user.email === "amadnwsaw@gmail.com") {
+        loginSection.style.display = 'none';
+        dashboardSection.style.display = 'block';
+        loadData();
+      } else {
+        loginSection.style.display = 'block';
+        dashboardSection.style.display = 'none';
+      }
+    });
+
+    async function loadData() {
+      tableBody.innerHTML = '';
+      const querySnapshot = await getDocs(collection(db, "items"));
+      querySnapshot.forEach(docSnap => {
+        const data = docSnap.data();
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${data.title}</td>
+          <td>${data.description}</td>
+          <td>${data.category}</td>
+          <td><img src="${data.image}" style="height:40px; border-radius:6px;" onerror="this.src='https://via.placeholder.com/100x60?text=No+Image';" /></td>
+          <td><button class="action-btn" onclick="deleteItem('${docSnap.id}')">刪除</button></td>
+        `;
+        tableBody.appendChild(tr);
+      });
+    }
+
+    document.getElementById('addBtn').onclick = async () => {
+      const title = titleInput.value.trim();
+      const description = descInput.value.trim();
+      const category = catInput.value.trim();
+      const image = imgInput.value.trim();
+      if (!title) return alert("標題不能為空");
+      await addDoc(collection(db, "items"), { title, description, category, image });
+      titleInput.value = descInput.value = catInput.value = imgInput.value = '';
+      loadData();
+    };
+
+    window.deleteItem = async (id) => {
+      if (confirm("確定要刪除？")) {
+        await deleteDoc(doc(db, "items", id));
+        loadData();
+      }
+    };
+  </script>
+</body>
+</html>
